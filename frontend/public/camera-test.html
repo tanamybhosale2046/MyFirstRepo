@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Camera Access Test</title>
+    <meta charset="UTF-8" />
+    <style>
+        body { font-family: Arial; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; }
+        .test { margin: 20px 0; padding: 15px; border-left: 4px solid #ddd; }
+        .pass { border-left-color: #4caf50; background: #f1f8f6; }
+        .fail { border-left-color: #f44336; background: #fdf2f2; }
+        button { padding: 10px 20px; margin: 10px 0; cursor: pointer; background: #2196F3; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #0b7dda; }
+        video { max-width: 100%; height: auto; margin: 10px 0; background: black; }
+        #status { padding: 10px; margin: 10px 0; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Camera Access Diagnostic Tool</h1>
+        
+        <div class="test">
+            <h3>Step 1: Check Browser Support</h3>
+            <button onclick="testBrowserSupport()">Test Browser Support</button>
+            <div id="browserTest"></div>
+        </div>
+
+        <div class="test">
+            <h3>Step 2: Check Camera Device</h3>
+            <button onclick="testCameraDevice()">Check Camera Device</button>
+            <div id="deviceTest"></div>
+        </div>
+
+        <div class="test">
+            <h3>Step 3: Request Camera Permission</h3>
+            <button onclick="testCameraAccess()">Request Camera Access</button>
+            <div id="permissionTest"></div>
+            <video id="video" autoplay muted playsinline style="max-width: 100%; border: 2px solid #ddd;"></video>
+        </div>
+
+        <div class="test">
+            <h3>Step 4: Test Face Detection Models</h3>
+            <button onclick="testModels()">Load Models</button>
+            <div id="modelsTest"></div>
+        </div>
+
+        <div id="status" style="display:none;"></div>
+    </div>
+
+    <script>
+        function log(elementId, message, isPass = true) {
+            const element = document.getElementById(elementId);
+            element.innerHTML += `<p style="color: ${isPass ? '#4caf50' : '#f44336'}">${isPass ? 'OK' : 'FAIL'} ${message}</p>`;
+        }
+
+        function testBrowserSupport() {
+            const tests = document.getElementById('browserTest');
+            tests.innerHTML = '';
+            
+            // Check getUserMedia
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                log('browserTest', 'getUserMedia API: Supported', true);
+            } else {
+                log('browserTest', 'getUserMedia API: NOT Supported', false);
+            }
+
+            // Check HTTPS
+            if (location.protocol === 'https:' || location.hostname === 'localhost') {
+                log('browserTest', 'HTTPS/Localhost: OK (Required for camera)', true);
+            } else {
+                log('browserTest', 'HTTPS/Localhost: FAIL (Camera needs HTTPS or localhost)', false);
+            }
+        }
+
+        async function testCameraDevice() {
+            const tests = document.getElementById('deviceTest');
+            tests.innerHTML = '';
+
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                
+                if (videoDevices.length > 0) {
+                    log('deviceTest', `Camera devices found: ${videoDevices.length}`, true);
+                    videoDevices.forEach((device, index) => {
+                        tests.innerHTML += `<p>Device ${index + 1}: ${device.label || 'Unknown'}</p>`;
+                    });
+                } else {
+                    log('deviceTest', 'NO CAMERA DEVICE FOUND - Connect a webcam!', false);
+                }
+            } catch (err) {
+                log('deviceTest', `Error checking devices: ${err.message}`, false);
+            }
+        }
+
+        async function testCameraAccess() {
+            const tests = document.getElementById('permissionTest');
+            tests.innerHTML = '';
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { 
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    },
+                    audio: false
+                });
+
+                log('permissionTest', 'Camera permission: GRANTED', true);
+                
+                const video = document.getElementById('video');
+                video.srcObject = stream;
+                video.play();
+
+                const settings = stream.getVideoTracks()[0].getSettings();
+                tests.innerHTML += `<p>Resolution: ${settings.width}x${settings.height}</p>`;
+                tests.innerHTML += `<p>Video feed active below</p>`;
+
+            } catch (err) {
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    log('permissionTest', 'Camera permission: DENIED - Allow camera access!', false);
+                } else if (err.name === 'NotFoundError') {
+                    log('permissionTest', 'Camera device: NOT FOUND - Connect a webcam!', false);
+                } else if (err.name === 'NotReadableError') {
+                    log('permissionTest', `Camera in use: ${err.message}`, false);
+                } else {
+                    log('permissionTest', `Error: ${err.name} - ${err.message}`, false);
+                }
+            }
+        }
+
+        async function testModels() {
+            const tests = document.getElementById('modelsTest');
+            tests.innerHTML = '<p>Loading face-api.js models...</p>';
+
+            try {
+                // Add face-api.js script if not already loaded
+                if (typeof faceapi === 'undefined') {
+                    const script = document.createElement('script');
+                    script.src = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
+                    const loadPromise = new Promise((resolve, reject) => {
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error('Failed to load face-api.js'));
+                    });
+                    document.head.appendChild(script);
+                    await loadPromise;
+                }
+
+                if (typeof faceapi !== 'undefined') {
+                    const modelUrl = '/models/';
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl),
+                        faceapi.nets.faceExpressionNet.loadFromUri(modelUrl),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl),
+                    ]);
+                    
+                    log('modelsTest', 'All face-api.js models loaded successfully!', true);
+                } else {
+                    log('modelsTest', 'face-api.js library not loaded', false);
+                }
+            } catch (err) {
+                log('modelsTest', `Model loading failed: ${err.message}`, false);
+                tests.innerHTML += '<p>Check: Does /public/models/ folder exist with model files?</p>';
+            }
+        }
+
+        // Run browser test automatically
+        window.onload = function() {
+            testBrowserSupport();
+        };
+    </script>
+</body>
+</html>

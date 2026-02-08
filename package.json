@@ -1,0 +1,41 @@
+{
+  "name": "ai-meme-guesser",
+  "version": "0.1.0",
+  "description": "AI-powered meme recommendation based on emotion detection",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\" \"npm run dev:ml\"",
+    "dev:frontend": "cd frontend && npm start",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:ml": "cd ml-engine && npm start",
+    "build": "npm run build:frontend && npm run build:backend && npm run build:ml",
+    "build:frontend": "cd frontend && npm run build",
+    "build:backend": "cd backend && npm run build",
+    "build:ml": "cd ml-engine && npm run build",
+    "test": "concurrently \"npm run test:frontend\" \"npm run test:backend\" \"npm run test:ml\"",
+    "test:frontend": "cd frontend && npm test",
+    "test:backend": "cd backend && npm test",
+    "test:ml": "cd ml-engine && npm test",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:build": "docker-compose build"
+  },
+  "keywords": [
+    "AI",
+    "Meme",
+    "Emotion Detection",
+    "Machine Learning",
+    "TensorFlow",
+    "React",
+    "Express"
+  ],
+  "author": "Hackathon Team",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.10.0",
+    "face-api.js": "^0.22.2"
+  }
+}
